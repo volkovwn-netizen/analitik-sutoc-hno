@@ -290,11 +290,11 @@
       const data = await api('/api/metro-search?' + params);
       if (!data.results || data.results.length === 0) { metroList.style.display = 'none'; return; }
       metroList.innerHTML = '';
-      data.results.forEach(function (name) {
+      data.results.forEach(function (item) {
         const div = document.createElement('div');
-        div.textContent = name;
+        div.textContent = item.name;
         div.addEventListener('click', function () {
-          metroInput.value = name;
+          metroInput.value = item.name;
           metroList.style.display = 'none';
         });
         metroList.appendChild(div);
@@ -335,10 +335,12 @@
     const labels = ['Сегодня', 'Завтра', 'Послезавтра'];
 
     (data.results || []).forEach(function (r, i) {
+      const dateParts = r.checkin.split('.');
+      const shortDate = dateParts[0] + '.' + dateParts[1];
       const card = document.createElement('div');
       card.className = 'result-card';
       card.innerHTML =
-        '<div class="card-header">' + icons[i] + ' ' + labels[i] + ' (' + fmtDate(r.date) + ')</div>' +
+        '<div class="card-header">' + icons[i] + ' ' + labels[i] + ' (' + shortDate + ')</div>' +
         '<div class="card-body"><div class="count">' + r.count + '</div><div class="label">' + formatApartments(r.count) + '</div></div>' +
         '<div class="card-footer"><a href="' + r.url + '" target="_blank" rel="noopener">Открыть на Авито →</a></div>';
       resultsGrid.appendChild(card);
@@ -348,14 +350,12 @@
   /* ---------- schedule ---------- */
   function loadScheduleStatus() {
     api('/api/schedule-status').then(function (data) {
-      if (data.enabled) {
+      if (data.next_run) {
         scheduleEnabled.checked = true;
-        scheduleInfo.textContent = 'Следующий запуск: ' + (data.next_run ? fmtDateTime(data.next_run) : '—');
+        scheduleInfo.textContent = 'Следующий запуск: ' + data.next_run;
       } else {
-        scheduleEnabled.checked = false;
         scheduleInfo.textContent = 'Расписание не активно';
       }
-      if (data.run_time) runTime.value = data.run_time;
     });
   }
 
@@ -369,7 +369,7 @@
     saveScheduleBtn.disabled = false;
     if (data.ok) {
       showToast('Расписание сохранено');
-      if (data.next_run) scheduleInfo.textContent = 'Следующий запуск: ' + fmtDateTime(data.next_run);
+      if (data.next_run) scheduleInfo.textContent = 'Следующий запуск: ' + data.next_run;
       else if (!scheduleEnabled.checked) scheduleInfo.textContent = 'Расписание не активно';
     } else {
       showToast(data.error || 'Ошибка сохранения', 'error');

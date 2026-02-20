@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from zoneinfo import ZoneInfo
 
 from apscheduler.jobstores.base import JobLookupError
@@ -10,7 +11,7 @@ JOB_ID = "daily_report"
 scheduler = BackgroundScheduler(timezone=TIMEZONE)
 
 
-def start_schedule(run_time: str, job_func: callable) -> dict:
+def start_schedule(run_time: str, job_func: Callable) -> dict:
     try:
         hour, minute = run_time.strip().split(":")
         hour, minute = int(hour), int(minute)

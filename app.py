@@ -170,11 +170,17 @@ def api_schedule_status():
     return jsonify(scheduler.get_status())
 
 
+def _mask_token(token: str) -> str:
+    """Mask all but the last 4 characters of a token."""
+    if len(token) > 4:
+        return "*" * (len(token) - 4) + token[-4:]
+    return "*" * len(token)
+
+
 @app.route("/api/get-settings")
 def api_get_settings():
     cfg = load_config()
-    token = cfg.get("bot_token", "")
-    cfg["bot_token"] = ("*" * (len(token) - 4) + token[-4:]) if len(token) > 4 else "*" * len(token)
+    cfg["bot_token"] = _mask_token(cfg.get("bot_token", ""))
     return jsonify(cfg)
 
 
