@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Аналитика Авито — Посуточная аренда</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f0f4f8; color: #1a202c; line-height: 1.6; }
+    a { color: #2b6cb0; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Header */
+    header { background: linear-gradient(135deg, #2b6cb0, #2c5282); color: #fff; text-align: center; padding: 2rem 1rem; }
+    header h1 { font-size: 1.75rem; margin-bottom: .25rem; }
+    header p { opacity: .85; font-size: 1.05rem; }
+
+    /* Layout */
+    .container { max-width: 900px; margin: 0 auto; padding: 1.5rem 1rem; }
+    section { background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.1); padding: 1.5rem; margin-bottom: 1.5rem; }
+    section h2 { font-size: 1.2rem; margin-bottom: 1rem; color: #2d3748; }
+
+    /* Form controls */
+    label { display: block; font-weight: 600; margin-bottom: .3rem; font-size: .9rem; color: #4a5568; }
+    input[type="text"], input[type="number"], input[type="password"], input[type="time"] {
+      width: 100%; padding: .6rem .75rem; border: 1px solid #cbd5e0; border-radius: 8px; font-size: .95rem; transition: border-color .2s;
+    }
+    input:focus { outline: none; border-color: #3182ce; box-shadow: 0 0 0 3px rgba(49,130,206,.15); }
+    .field { margin-bottom: 1rem; }
+
+    /* Autocomplete */
+    .autocomplete-wrap { position: relative; }
+    .autocomplete-list { position: absolute; top: 100%; left: 0; right: 0; background: #fff; border: 1px solid #cbd5e0; border-top: none; border-radius: 0 0 8px 8px; max-height: 200px; overflow-y: auto; z-index: 10; display: none; }
+    .autocomplete-list div { padding: .5rem .75rem; cursor: pointer; font-size: .93rem; }
+    .autocomplete-list div:hover { background: #ebf4ff; }
+
+    /* Toggle buttons (walk minutes) */
+    .toggle-group { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .toggle-btn { padding: .45rem 1rem; border: 1px solid #cbd5e0; border-radius: 8px; background: #fff; cursor: pointer; font-size: .9rem; transition: all .2s; }
+    .toggle-btn.active { background: #3182ce; color: #fff; border-color: #3182ce; }
+    .toggle-btn:hover:not(.active) { border-color: #3182ce; }
+
+    /* Primary button */
+    .btn { display: inline-flex; align-items: center; justify-content: center; padding: .65rem 1.25rem; border: none; border-radius: 8px; font-size: .95rem; cursor: pointer; transition: background .2s; }
+    .btn-primary { background: #3182ce; color: #fff; width: 100%; font-weight: 600; }
+    .btn-primary:hover { background: #2b6cb0; }
+    .btn-secondary { background: #edf2f7; color: #2d3748; }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .btn-success { background: #38a169; color: #fff; }
+    .btn-success:hover { background: #2f855a; }
+    .btn + .btn { margin-left: .5rem; }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+
+    /* Result cards */
+    .results-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .result-card { border: 1px solid #e2e8f0; border-radius: 10px; text-align: center; overflow: hidden; }
+    .result-card .card-header { padding: .6rem; font-weight: 600; font-size: .95rem; background: #ebf8ff; color: #2b6cb0; }
+    .result-card .card-body { padding: 1.25rem .5rem; }
+    .result-card .card-body .count { font-size: 2rem; font-weight: 700; color: #2d3748; }
+    .result-card .card-body .label { font-size: .85rem; color: #718096; }
+    .result-card .card-footer { padding: .6rem; border-top: 1px solid #e2e8f0; font-size: .85rem; }
+    @media (max-width: 640px) { .results-grid { grid-template-columns: 1fr; } }
+
+    /* Spinner */
+    .spinner { display: none; text-align: center; padding: 2rem; }
+    .spinner .dot { display: inline-block; width: 10px; height: 10px; margin: 0 4px; border-radius: 50%; background: #3182ce; animation: bounce .6s infinite alternate; }
+    .spinner .dot:nth-child(2) { animation-delay: .2s; }
+    .spinner .dot:nth-child(3) { animation-delay: .4s; }
+    @keyframes bounce { to { transform: translateY(-12px); opacity: .4; } }
+
+    /* Toggle switch */
+    .switch-wrap { display: flex; align-items: center; gap: .75rem; }
+    .switch { position: relative; width: 48px; height: 26px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch .slider { position: absolute; inset: 0; background: #cbd5e0; border-radius: 26px; cursor: pointer; transition: .3s; }
+    .switch .slider::before { content: ""; position: absolute; width: 20px; height: 20px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: .3s; }
+    .switch input:checked + .slider { background: #3182ce; }
+    .switch input:checked + .slider::before { transform: translateX(22px); }
+
+    /* Schedule info */
+    .schedule-info { margin-top: .75rem; font-size: .9rem; color: #4a5568; }
+
+    /* Telegram status */
+    .status-badge { display: inline-block; padding: .25rem .75rem; border-radius: 20px; font-size: .8rem; font-weight: 600; }
+    .status-badge.ok { background: #c6f6d5; color: #22543d; }
+    .status-badge.fail { background: #fed7d7; color: #822727; }
+
+    /* Password toggle */
+    .password-wrap { position: relative; }
+    .password-wrap input { padding-right: 2.5rem; }
+    .password-toggle { position: absolute; right: .6rem; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 1.1rem; color: #718096; }
+
+    /* Toast */
+    .toast-container { position: fixed; top: 1rem; right: 1rem; z-index: 1000; display: flex; flex-direction: column; gap: .5rem; }
+    .toast { padding: .75rem 1.25rem; border-radius: 8px; color: #fff; font-size: .9rem; animation: slideIn .3s ease; max-width: 360px; word-break: break-word; }
+    .toast.success { background: #38a169; }
+    .toast.error { background: #e53e3e; }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    /* Button row */
+    .btn-row { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .5rem; }
+    .btn-row .btn { flex: 1; min-width: 180px; }
+
+    /* Footer */
+    footer { text-align: center; padding: 1.5rem; font-size: .85rem; color: #a0aec0; }
+  </style>
+</head>
+<body>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<header>
+  <h1>🏠 Аналитика Авито — Посуточная аренда</h1>
+  <p>Мониторинг квартир в Москве</p>
+</header>
+
+<main class="container">
+
+  <!-- Filters -->
+  <section>
+    <h2>🔎 Фильтры</h2>
+
+    <div class="field autocomplete-wrap">
+      <label for="metroInput">Станция метро</label>
+      <input type="text" id="metroInput" placeholder="Начните вводить название…" autocomplete="off">
+      <div class="autocomplete-list" id="metroList"></div>
+    </div>
+
+    <div class="field">
+      <label>Удалённость от метро</label>
+      <div class="toggle-group" id="walkGroup">
+        <button type="button" class="toggle-btn" data-value="5">5 мин</button>
+        <button type="button" class="toggle-btn" data-value="10">10 мин</button>
+        <button type="button" class="toggle-btn active" data-value="15">15 мин</button>
+        <button type="button" class="toggle-btn" data-value="30">30 мин</button>
+        <button type="button" class="toggle-btn" data-value="45">45 мин</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="maxPrice">Максимальная цена, ₽ в сутки</label>
+      <input type="number" id="maxPrice" min="0" placeholder="0 = без ограничений">
+    </div>
+
+    <button class="btn btn-primary" id="searchBtn">🔍 Найти</button>
+  </section>
+
+  <!-- Results -->
+  <section id="resultsSection" style="display:none;">
+    <h2>📊 Результаты</h2>
+    <div class="spinner" id="spinner"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    <div class="results-grid" id="resultsGrid"></div>
+  </section>
+
+  <!-- Schedule -->
+  <section>
+    <h2>⏰ Расписание</h2>
+    <div class="field">
+      <label for="runTime">Время ежедневного запуска</label>
+      <input type="time" id="runTime" value="09:00">
+    </div>
+    <div class="field">
+      <div class="switch-wrap">
+        <label class="switch">
+          <input type="checkbox" id="scheduleEnabled">
+          <span class="slider"></span>
+        </label>
+        <span>Расписание активно</span>
+      </div>
+    </div>
+    <div class="schedule-info" id="scheduleInfo"></div>
+    <button class="btn btn-primary" id="saveScheduleBtn" style="margin-top:.75rem;">💾 Сохранить расписание</button>
+  </section>
+
+  <!-- Telegram -->
+  <section>
+    <h2>📬 Настройки Telegram</h2>
+    <div class="field">
+      <label for="botToken">Токен бота</label>
+      <div class="password-wrap">
+        <input type="password" id="botToken" placeholder="123456:ABC-DEF…">
+        <button type="button" class="password-toggle" id="tokenToggle" aria-label="Показать/скрыть токен">👁</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="chatId">Chat ID</label>
+      <input type="text" id="chatId" placeholder="Например: 123456789">
+    </div>
+    <div id="telegramStatus" style="margin-bottom:.75rem;"></div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="testTelegramBtn">🔗 Проверить подключение</button>
+      <button class="btn btn-success" id="sendReportBtn">📨 Отправить отчёт</button>
+    </div>
+  </section>
+
+</main>
+
+<footer>Avito Analytics Bot &copy; 2026</footer>
+
+<script>
+(function () {
+  /* ---------- helpers ---------- */
+  function pluralize(n, forms) {
+    const abs = Math.abs(n) % 100;
+    const last = abs % 10;
+    if (abs > 10 && abs < 20) return forms[2];
+    if (last > 1 && last < 5) return forms[1];
+    if (last === 1) return forms[0];
+    return forms[2];
+  }
+
+  function formatApartments(n) {
+    return n + ' ' + pluralize(n, ['квартира', 'квартиры', 'квартир']);
+  }
+
+  function fmtDate(dateStr) {
+    const d = new Date(dateStr);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    return dd + '.' + mm;
+  }
+
+  function fmtDateTime(dateStr) {
+    const d = new Date(dateStr);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    return dd + '.' + mm + '.' + yyyy + ' ' + hh + ':' + mi;
+  }
+
+  function showToast(msg, type) {
+    const c = document.getElementById('toastContainer');
+    const t = document.createElement('div');
+    t.className = 'toast ' + (type || 'success');
+    t.textContent = msg;
+    c.appendChild(t);
+    setTimeout(function () { t.remove(); }, 4000);
+  }
+
+  async function api(url, options) {
+    try {
+      const res = await fetch(url, options);
+      return await res.json();
+    } catch (e) {
+      showToast('Ошибка сети: ' + e.message, 'error');
+      return { ok: false, error: e.message };
+    }
+  }
+
+  /* ---------- DOM refs ---------- */
+  const metroInput = document.getElementById('metroInput');
+  const metroList = document.getElementById('metroList');
+  const walkGroup = document.getElementById('walkGroup');
+  const maxPrice = document.getElementById('maxPrice');
+  const searchBtn = document.getElementById('searchBtn');
+  const resultsSection = document.getElementById('resultsSection');
+  const resultsGrid = document.getElementById('resultsGrid');
+  const spinner = document.getElementById('spinner');
+  const runTime = document.getElementById('runTime');
+  const scheduleEnabled = document.getElementById('scheduleEnabled');
+  const scheduleInfo = document.getElementById('scheduleInfo');
+  const saveScheduleBtn = document.getElementById('saveScheduleBtn');
+  const botToken = document.getElementById('botToken');
+  const chatId = document.getElementById('chatId');
+  const tokenToggle = document.getElementById('tokenToggle');
+  const testTelegramBtn = document.getElementById('testTelegramBtn');
+  const sendReportBtn = document.getElementById('sendReportBtn');
+  const telegramStatus = document.getElementById('telegramStatus');
+
+  /* ---------- walk minutes ---------- */
+  let selectedWalk = 15;
+  walkGroup.addEventListener('click', function (e) {
+    const btn = e.target.closest('.toggle-btn');
+    if (!btn) return;
+    walkGroup.querySelectorAll('.toggle-btn').forEach(function (b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    selectedWalk = parseInt(btn.dataset.value, 10);
+  });
+
+  /* ---------- metro autocomplete ---------- */
+  let debounceTimer = null;
+  metroInput.addEventListener('input', function () {
+    clearTimeout(debounceTimer);
+    const q = metroInput.value.trim();
+    if (q.length < 1) { metroList.style.display = 'none'; return; }
+    debounceTimer = setTimeout(async function () {
+      const params = new URLSearchParams({ q: q });
+      const data = await api('/api/metro-search?' + params);
+      if (!data.results || data.results.length === 0) { metroList.style.display = 'none'; return; }
+      metroList.innerHTML = '';
+      data.results.forEach(function (item) {
+        const div = document.createElement('div');
+        div.textContent = item.name;
+        div.addEventListener('click', function () {
+          metroInput.value = item.name;
+          metroList.style.display = 'none';
+        });
+        metroList.appendChild(div);
+      });
+      metroList.style.display = 'block';
+    }, 300);
+  });
+
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.autocomplete-wrap')) metroList.style.display = 'none';
+  });
+
+  /* ---------- search ---------- */
+  searchBtn.addEventListener('click', async function () {
+    const station = metroInput.value.trim();
+    if (!station) { showToast('Введите станцию метро', 'error'); return; }
+    resultsSection.style.display = '';
+    resultsGrid.innerHTML = '';
+    spinner.style.display = 'block';
+    searchBtn.disabled = true;
+
+    const data = await api('/api/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        metro_station: station,
+        walk_minutes: selectedWalk,
+        max_price: parseInt(maxPrice.value, 10) || 0
+      })
+    });
+
+    spinner.style.display = 'none';
+    searchBtn.disabled = false;
+
+    if (!data.ok) { showToast(data.error || 'Ошибка поиска', 'error'); return; }
+
+    const icons = ['📅', '📆', '🗓'];
+    const labels = ['Сегодня', 'Завтра', 'Послезавтра'];
+
+    (data.results || []).forEach(function (r, i) {
+      const dateParts = r.checkin.split('.');
+      const shortDate = dateParts[0] + '.' + dateParts[1];
+      const card = document.createElement('div');
+      card.className = 'result-card';
+      card.innerHTML =
+        '<div class="card-header">' + icons[i] + ' ' + labels[i] + ' (' + shortDate + ')</div>' +
+        '<div class="card-body"><div class="count">' + r.count + '</div><div class="label">' + formatApartments(r.count) + '</div></div>' +
+        '<div class="card-footer"><a href="' + r.url + '" target="_blank" rel="noopener">Открыть на Авито →</a></div>';
+      resultsGrid.appendChild(card);
+    });
+  });
+
+  /* ---------- schedule ---------- */
+  function loadScheduleStatus() {
+    api('/api/schedule-status').then(function (data) {
+      if (data.next_run) {
+        scheduleEnabled.checked = true;
+        scheduleInfo.textContent = 'Следующий запуск: ' + data.next_run;
+      } else {
+        scheduleInfo.textContent = 'Расписание не активно';
+      }
+    });
+  }
+
+  saveScheduleBtn.addEventListener('click', async function () {
+    saveScheduleBtn.disabled = true;
+    const data = await api('/api/set-schedule', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: scheduleEnabled.checked, run_time: runTime.value })
+    });
+    saveScheduleBtn.disabled = false;
+    if (data.ok) {
+      showToast('Расписание сохранено');
+      if (data.next_run) scheduleInfo.textContent = 'Следующий запуск: ' + data.next_run;
+      else if (!scheduleEnabled.checked) scheduleInfo.textContent = 'Расписание не активно';
+    } else {
+      showToast(data.error || 'Ошибка сохранения', 'error');
+    }
+  });
+
+  /* ---------- telegram ---------- */
+  tokenToggle.addEventListener('click', function () {
+    const isPass = botToken.type === 'password';
+    botToken.type = isPass ? 'text' : 'password';
+    tokenToggle.textContent = isPass ? '🙈' : '👁';
+  });
+
+  testTelegramBtn.addEventListener('click', async function () {
+    testTelegramBtn.disabled = true;
+    const data = await api('/api/test-telegram', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bot_token: botToken.value, chat_id: chatId.value })
+    });
+    testTelegramBtn.disabled = false;
+    if (data.ok) {
+      telegramStatus.innerHTML = '<span class="status-badge ok">✓ Подключение успешно</span>';
+      showToast('Telegram подключён');
+    } else {
+      telegramStatus.innerHTML = '<span class="status-badge fail">✗ ' + (data.error || 'Ошибка') + '</span>';
+      showToast(data.error || 'Ошибка подключения', 'error');
+    }
+  });
+
+  sendReportBtn.addEventListener('click', async function () {
+    sendReportBtn.disabled = true;
+    const data = await api('/api/send-report', { method: 'POST' });
+    sendReportBtn.disabled = false;
+    if (data.ok) {
+      showToast('Отчёт отправлен в Telegram');
+    } else {
+      showToast(data.error || 'Ошибка отправки', 'error');
+    }
+  });
+
+  /* ---------- load settings ---------- */
+  api('/api/get-settings').then(function (cfg) {
+    if (!cfg) return;
+    if (cfg.metro_station) metroInput.value = cfg.metro_station;
+    if (cfg.walk_minutes) {
+      selectedWalk = cfg.walk_minutes;
+      walkGroup.querySelectorAll('.toggle-btn').forEach(function (b) {
+        b.classList.toggle('active', parseInt(b.dataset.value, 10) === selectedWalk);
+      });
+    }
+    if (cfg.max_price) maxPrice.value = cfg.max_price;
+    if (cfg.bot_token) botToken.value = cfg.bot_token;
+    if (cfg.chat_id) chatId.value = cfg.chat_id;
+    if (cfg.run_time) runTime.value = cfg.run_time;
+    if (cfg.schedule_enabled) scheduleEnabled.checked = true;
+  });
+
+  loadScheduleStatus();
+})();
+</script>
+</body>
+</html>
