@@ -286,7 +286,8 @@
     const q = metroInput.value.trim();
     if (q.length < 1) { metroList.style.display = 'none'; return; }
     debounceTimer = setTimeout(async function () {
-      const data = await api('/api/metro-search?q=' + encodeURIComponent(q));
+      const params = new URLSearchParams({ q: q });
+      const data = await api('/api/metro-search?' + params);
       if (!data.results || data.results.length === 0) { metroList.style.display = 'none'; return; }
       metroList.innerHTML = '';
       data.results.forEach(function (name) {
@@ -401,20 +402,6 @@
 
   sendReportBtn.addEventListener('click', async function () {
     sendReportBtn.disabled = true;
-    // Save settings first so the report uses fresh values
-    await api('/api/save-settings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        metro_station: metroInput.value.trim(),
-        walk_minutes: selectedWalk,
-        max_price: parseInt(maxPrice.value, 10) || 0,
-        bot_token: botToken.value,
-        chat_id: chatId.value,
-        run_time: runTime.value,
-        schedule_enabled: scheduleEnabled.checked
-      })
-    });
     const data = await api('/api/send-report', { method: 'POST' });
     sendReportBtn.disabled = false;
     if (data.ok) {
