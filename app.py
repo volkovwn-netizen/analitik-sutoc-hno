@@ -149,6 +149,8 @@ def api_set_schedule():
 
         if enabled:
             result = scheduler.start_schedule(run_time, run_scheduled_job)
+            if not result.get("ok"):
+                return jsonify(result)
             cfg["schedule_enabled"] = True
             cfg["run_time"] = run_time
             save_config(cfg)
@@ -172,7 +174,7 @@ def api_schedule_status():
 def api_get_settings():
     cfg = load_config()
     token = cfg.get("bot_token", "")
-    cfg["bot_token"] = ("*" * (len(token) - 4) + token[-4:]) if len(token) > 4 else token
+    cfg["bot_token"] = ("*" * (len(token) - 4) + token[-4:]) if len(token) > 4 else "*" * len(token)
     return jsonify(cfg)
 
 
