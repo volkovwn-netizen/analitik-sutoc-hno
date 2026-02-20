@@ -1,5 +1,6 @@
 from zoneinfo import ZoneInfo
 
+from apscheduler.jobstores.base import JobLookupError
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
@@ -20,9 +21,8 @@ def start_schedule(run_time: str, job_func: callable) -> dict:
         # Remove existing job if present
         try:
             scheduler.remove_job(JOB_ID)
-        except Exception:
+        except JobLookupError:
             pass
-
         trigger = CronTrigger(hour=hour, minute=minute, timezone=TIMEZONE)
         job = scheduler.add_job(job_func, trigger, id=JOB_ID)
 
@@ -39,7 +39,7 @@ def stop_schedule() -> dict:
     try:
         try:
             scheduler.remove_job(JOB_ID)
-        except Exception:
+        except JobLookupError:
             pass
         return {"ok": True}
     except Exception as exc:
@@ -58,7 +58,7 @@ def get_status() -> dict:
             "next_run": next_run,
             "job_id": job.id if job else None,
         }
-    except Exception as exc:
+    except Exception:
         return {"running": False, "next_run": None, "job_id": None}
 
 
